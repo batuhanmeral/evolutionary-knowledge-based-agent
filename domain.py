@@ -15,9 +15,7 @@ Burada üç şey tanımlıyoruz:
 import random
 from logic import Rule, NEQ, forward_chain
 
-# ---------------------------------------------------------------------------
 # 1) Aile ağaçları:  (ebeveyn, çocuk) çiftleri + cinsiyetler
-# ---------------------------------------------------------------------------
 TRAIN_FAMILY = {
     "parents": [
         ("Ahmet", "Mehmet"), ("Ayse", "Mehmet"),
@@ -59,21 +57,20 @@ def family_facts(family):
 
 
 def people(family):
+    """Ailedeki tüm kişilerin adlarını alfabetik sırayla verir."""
     return sorted(set(family["male"]) | set(family["female"]))
 
 
-# ---------------------------------------------------------------------------
 # 2) Aday kural kütüphanesi
 #    Kromozomdaki i. bit = 1  ->  RULE_LIBRARY[i] KB'ye dahil edilir.
 #    correct alanı sadece raporlama içindir; GA bunu kullanmaz!
-# ---------------------------------------------------------------------------
 P = "Parent"
 RULE_LIBRARY = [
-    # --- Grandparent ---
+    # Grandparent
     Rule("R1",  ("Grandparent", "?x", "?z"), [(P, "?x", "?y"), (P, "?y", "?z")], True),
     Rule("R2",  ("Grandparent", "?y", "?z"), [(P, "?x", "?y"), (P, "?x", "?z")], False,
          "tuzak: kardeşleri büyükanne/büyükbaba yapar"),
-    # --- Sibling ---
+    # Sibling
     Rule("R3",  ("Sibling", "?y", "?z"), [(P, "?x", "?y"), (P, "?x", "?z"), (NEQ, "?y", "?z")], True),
     Rule("R4",  ("Sibling", "?y", "?z"), [(P, "?x", "?y"), (P, "?x", "?z")], False,
          "tuzak: ≠ yok, herkes kendisinin kardeşi olur"),
@@ -81,28 +78,28 @@ RULE_LIBRARY = [
          "tuzak: eşleri kardeş yapar"),
     Rule("R6",  ("Sibling", "?y", "?x"), [("Sibling", "?x", "?y")], True,
          "doğru ama gereksiz (R3 zaten simetrik)"),
-    # --- Ancestor (özyinelemeli tanım: iki kural birlikte gerekli) ---
+    # Ancestor (özyinelemeli tanım: iki kural birlikte gerekli)
     Rule("R7",  ("Ancestor", "?x", "?y"), [(P, "?x", "?y")], True),
     Rule("R8",  ("Ancestor", "?x", "?z"), [("Ancestor", "?x", "?y"), (P, "?y", "?z")], True),
     Rule("R9",  ("Ancestor", "?x", "?y"), [(P, "?y", "?x")], False,
          "tuzak: yön ters (çocuğu ata yapar)"),
     Rule("R10", ("Ancestor", "?x", "?y"), [("Grandparent", "?x", "?y")], True,
          "doğru ama gereksiz (R7+R8 zaten kapsar)"),
-    # --- Mother / Father ---
+    # Mother / Father
     Rule("R11", ("Mother", "?x", "?y"), [(P, "?x", "?y"), ("Female", "?x")], True),
     Rule("R12", ("Mother", "?x", "?y"), [(P, "?x", "?y")], False,
          "tuzak: babaları da anne yapar"),
     Rule("R13", ("Father", "?x", "?y"), [(P, "?x", "?y"), ("Male", "?x")], True),
     Rule("R14", ("Father", "?x", "?y"), [(P, "?x", "?y"), ("Female", "?y")], False,
          "tuzak: cinsiyeti yanlış kişiye bakıyor"),
-    # --- Aunt / Uncle ---
+    # Aunt / Uncle
     Rule("R15", ("Aunt", "?x", "?z"), [("Sibling", "?x", "?y"), (P, "?y", "?z"), ("Female", "?x")], True),
     Rule("R16", ("Aunt", "?x", "?z"), [("Sibling", "?x", "?y"), (P, "?y", "?z")], False,
          "tuzak: amcaları da teyze/hala yapar"),
     Rule("R17", ("Uncle", "?x", "?z"), [("Sibling", "?x", "?y"), (P, "?y", "?z"), ("Male", "?x")], True),
     Rule("R18", ("Uncle", "?x", "?z"), [(P, "?x", "?z"), ("Male", "?x")], False,
          "tuzak: babayı amca yapar"),
-    # --- Cousin ---
+    # Cousin
     Rule("R19", ("Cousin", "?x", "?y"), [(P, "?a", "?x"), (P, "?b", "?y"), ("Sibling", "?a", "?b")], True),
     Rule("R20", ("Cousin", "?x", "?y"), [("Grandparent", "?g", "?x"), ("Grandparent", "?g", "?y"),
                                           (NEQ, "?x", "?y")], False,
@@ -122,10 +119,8 @@ MANUAL_RULES = ORACLE_RULES
 TARGET_PREDICATES = ["Grandparent", "Sibling", "Ancestor", "Mother",
                      "Father", "Aunt", "Uncle", "Cousin"]
 
-# ---------------------------------------------------------------------------
 # Tutarlılık kısıtları (integrity constraints)
 # Bunları ihlal eden çıkarımlar "çelişki" sayılır ve fitness'tan düşülür.
-# ---------------------------------------------------------------------------
 IRREFLEXIVE = {"Sibling", "Ancestor", "Grandparent", "Cousin", "Mother", "Father"}
 
 
@@ -149,9 +144,7 @@ def count_inconsistencies(closure):
     return bad
 
 
-# ---------------------------------------------------------------------------
 # 3) Etiketli soru üretimi
-# ---------------------------------------------------------------------------
 def make_queries(family, seed=0, neg_ratio=1.0):
     """
     Her hedef yüklem için:
@@ -174,6 +167,7 @@ def make_queries(family, seed=0, neg_ratio=1.0):
         all_pairs = [(pred, a, b) for a in ppl for b in ppl]
         easy_neg = [q for q in all_pairs if q not in truth]
 
+        # Yarısı zor negatif havuzundan, geri kalanı rastgele yanlış çiftlerden seçilir
         n_neg = int(len(pos) * neg_ratio)
         n_hard = min(len(hard_neg), n_neg // 2)
         negs = rng.sample(hard_neg, n_hard)

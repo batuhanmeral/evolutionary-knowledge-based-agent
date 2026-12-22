@@ -21,9 +21,12 @@ import random
 
 
 class GeneticAlgorithm:
+    """0/1 dizileri üzerinde çalışan, verilen fitness fonksiyonunu maksimize eden GA."""
+
     def __init__(self, n_bits, fitness_fn, pop_size=30, generations=40,
                  crossover_rate=0.9, mutation_rate=None, tournament_k=3,
                  elitism=2, seed=0):
+        """GA parametrelerini ve rastgele sayı üretecini hazırlar."""
         self.n_bits = n_bits
         self.fitness_fn = fitness_fn
         self.pop_size = pop_size
@@ -37,16 +40,18 @@ class GeneticAlgorithm:
         self.cache = {}                      # aynı kromozomu tekrar hesaplamamak için
         self.evaluations = 0                 # kaç farklı KB değerlendirildi
 
-    # --- fitness (önbellekli) ---------------------------------------------
+    # fitness (önbellekli)
     def fitness(self, chrom):
+        """Kromozomun puanını verir; daha önce hesaplandıysa önbellekten okur."""
         key = tuple(chrom)
         if key not in self.cache:
             self.cache[key] = self.fitness_fn(chrom)
             self.evaluations += 1
         return self.cache[key]
 
-    # --- GA operatörleri -------------------------------------------------
+    # GA operatörleri
     def random_chromosome(self):
+        """Başlangıç popülasyonu için rastgele bir 0/1 dizisi üretir."""
         return [self.rng.randint(0, 1) for _ in range(self.n_bits)]
 
     def tournament(self, population):
@@ -70,8 +75,9 @@ class GeneticAlgorithm:
         """Bit-flip mutasyonu: her bit mutation_rate olasılıkla 0<->1."""
         return [1 - g if self.rng.random() < self.mutation_rate else g for g in chrom]
 
-    # --- ana döngü --------------------------------------------------------
+    # ana döngü
     def run(self, verbose=False):
+        """GA'yı çalıştırır; en iyi kromozomu ve her nesildeki en iyi fitness'ı döndürür."""
         population = [self.random_chromosome() for _ in range(self.pop_size)]
         history = []                                  # her nesildeki en iyi fitness
 

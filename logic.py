@@ -54,6 +54,7 @@ class Rule:
     """
 
     def __init__(self, name, head, body, correct=None, note=""):
+        """Kuralın adını, başını, gövdesini ve rapor bilgilerini saklar."""
         self.name = name
         self.head = head
         self.body = body
@@ -61,13 +62,12 @@ class Rule:
         self.note = note
 
     def __str__(self):
+        """Kuralı okunur biçimde yazar: gövde ⇒ baş."""
         body = " ∧ ".join(atom_to_str(a) for a in self.body)
         return f"{body} ⇒ {atom_to_str(self.head)}"
 
 
-# ---------------------------------------------------------------------------
 # Eşleştirme (unification'ın basit hali)
-# ---------------------------------------------------------------------------
 def match(pattern, fact, theta):
     """
     Değişkenli bir atomu (pattern) değişkensiz bir olguyla (fact) eşleştirir.
@@ -139,6 +139,7 @@ def forward_chain(facts, rules, max_iter=50):
         for f in known:
             by_pred.setdefault(f[0], []).append(f)
 
+        # Yeni olgular tur bitince eklenir; bir kural aynı turda çıkan sonucu göremez
         new_facts = set()
         for rule in rules:
             for theta in satisfy_body(rule.body, by_pred):
@@ -152,9 +153,7 @@ def forward_chain(facts, rules, max_iter=50):
     return known
 
 
-# ---------------------------------------------------------------------------
 # Bilgi tabanlı ajan arayüzü: TELL ve ASK
-# ---------------------------------------------------------------------------
 class KnowledgeBase:
     """
     AIMA'daki KB-AGENT'ın bilgi tabanı.
@@ -164,6 +163,7 @@ class KnowledgeBase:
     """
 
     def __init__(self, facts=(), rules=()):
+        """Verilen olgular ve kurallarla bir bilgi tabanı kurar."""
         self.facts = set(facts)
         self.rules = list(rules)
         self._closure = None        # önbellek: çıkarım sonucu
@@ -174,6 +174,7 @@ class KnowledgeBase:
         self._closure = None        # KB değişti, eski çıkarımlar geçersiz
 
     def tell_rule(self, rule):
+        """KB'ye yeni bir kural ekler."""
         self.rules.append(rule)
         self._closure = None
 
@@ -191,7 +192,7 @@ class KnowledgeBase:
         """
         closure = self.closure()
         if not any(is_var(t) for t in query[1:]):
-            return query in closure
+            return query in closure     # kapalı dünya: çıkarılamayan her şey False
         answers = []
         for fact in closure:
             theta = match(query, fact, {})

@@ -17,6 +17,7 @@ from logic import NEQ, is_var, parse_atom
 
 
 def line(title=""):
+    """Çıktıda bölüm başlığı yazdırır."""
     print("\n" + "=" * 70)
     if title:
         print(title)
@@ -40,9 +41,10 @@ def check_atom(kb, atom):
 
 
 def main():
+    """Demoyu baştan sona çalıştırır: eğitim, öğrenilen kurallar, test, TELL/ASK."""
     interactive = "-i" in sys.argv
 
-    # ---- 1) Eğitim verisi -------------------------------------------------
+    # 1) Eğitim verisi
     train_facts = family_facts(TRAIN_FAMILY)
     train_q = make_queries(TRAIN_FAMILY, seed=1)
     line("1) EĞİTİM VERİSİ")
@@ -53,14 +55,14 @@ def main():
     for q, ans in train_q[:6]:
         print(f"    ASK {q[0]}({', '.join(q[1:])})  ->  beklenen: {ans}")
 
-    # ---- 2) GA ile kural seçimi ------------------------------------------
+    # 2) GA ile kural seçimi
     line(f"2) GENETİK ALGORİTMA: {N_RULES} aday kuraldan hangileri KB'ye girsin?")
     ga = GeneticAlgorithm(N_RULES, make_fitness(train_facts, train_q), seed=42)
     best, history = ga.run(verbose=True)
     print(f"\nEn iyi kromozom: {best}")
     print(f"Değerlendirilen farklı KB sayısı: {ga.evaluations} (tüm uzay: {2**N_RULES:,})")
 
-    # ---- 3) Öğrenilen kurallar --------------------------------------------
+    # 3) Öğrenilen kurallar
     line("3) ÖĞRENİLEN KURALLAR")
     learned = rules_from_chromosome(best)
     for r in learned:
@@ -70,7 +72,7 @@ def main():
     for r in rejected_wrong[:3]:
         print(f"  {r.name:<4} {r}   <- {r.note}")
 
-    # ---- 4) Hiç görülmemiş aile üzerinde test ------------------------------
+    # 4) Hiç görülmemiş aile üzerinde test
     line("4) TEST: HİÇ GÖRÜLMEMİŞ AİLE (genelleme)")
     test_facts = family_facts(TEST_FAMILY)
     test_q = make_queries(TEST_FAMILY, seed=2)
@@ -78,7 +80,7 @@ def main():
     acc, bad, ms = evaluate_kb(kb, test_q)
     print(f"Test doğruluğu: {acc:.3f}  |  çelişki: {bad}  |  {len(test_q)} soru {ms:.1f} ms")
 
-    # ---- 5) Canlı TELL / ASK ---------------------------------------------
+    # 5) Canlı TELL / ASK
     line("5) CANLI TELL / ASK  (test ailesi + öğrenilen kurallar)")
     demo_queries = [
         ("Grandparent", "Hasan", "Oguz"),      # True  (Hasan -> Kemal -> Oguz)
@@ -101,7 +103,7 @@ def main():
         print(f"  ASK {q[0]}({', '.join(q[1:])})  ->  {kb.ask(q)}")
     print("  (Ada hakkında hiçbir soru eğitimde yoktu; kurallar genel olduğu için çalışıyor.)")
 
-    # ---- 6) İnteraktif mod -------------------------------------------------
+    # 6) İnteraktif mod
     if interactive:
         line("İNTERAKTİF MOD  (çıkmak için boş satır)")
         print("Örnek: Uncle(Arda, Efe)   |   Ancestor(?a, Kaan)   |   tell Parent(Su, Lale)")
