@@ -69,8 +69,9 @@ def run_random(seed, budget):
         f = fit(c)
         if f > best_f:
             best, best_f = c, f
+    train_s = time.perf_counter() - t0
     res = test_rules(rules_from_chromosome(best))
-    res.update(train_s=time.perf_counter() - t0, evals=budget)
+    res.update(train_s=train_s, evals=budget)
     return res
 
 
