@@ -13,7 +13,7 @@ import sys
 from domain import TRAIN_FAMILY, TEST_FAMILY, RULE_LIBRARY, N_RULES, family_facts, make_queries
 from agent import build_kb, evaluate_kb, make_fitness, rules_from_chromosome
 from ga import GeneticAlgorithm
-from logic import parse_atom
+from logic import NEQ, is_var, parse_atom
 
 
 def line(title=""):
@@ -21,6 +21,22 @@ def line(title=""):
     if title:
         print(title)
         print("=" * 70)
+
+
+def check_atom(kb, atom):
+    """
+    Yazım hatası sessizce False dönmesin diye ilişkiyi ve isimleri kontrol eder.
+    Bilinmeyen ilişki veya yanlış kişi sayısı -> ValueError.
+    Dönüş: KB'de kayıtlı olmayan isimlerin listesi.
+    """
+    arity = {a[0]: len(a) - 1 for r in RULE_LIBRARY for a in (r.head, *r.body) if a[0] != NEQ}
+    pred, *args = atom
+    if pred not in arity:
+        raise ValueError(f"Bilinmeyen ilişki: {pred}  (geçerli: {', '.join(sorted(arity))})")
+    if len(args) != arity[pred]:
+        raise ValueError(f"{pred} için {arity[pred]} isim gerekli, {len(args)} yazıldı (virgül eksik olabilir)")
+    known = {name for f in kb.facts for name in f[1:]}
+    return [a for a in args if not is_var(a) and a not in known]
 
 
 def main():
@@ -99,10 +115,19 @@ def main():
             try:
                 if text.lower().startswith("tell "):
                     fact = parse_atom(text[5:])
+                    # Olgular değişkensizdir; ?x kişi adı gibi eklenirse sonraki cevaplar bozulur
+                    if any(is_var(t) for t in fact[1:]):
+                        raise ValueError("TELL değişken kabul etmez, isim yazın  (örnek: tell Parent(Su, Lale))")
+                    new = check_atom(kb, fact)
                     kb.tell(fact)
-                    print("   eklendi.")
+                    print("   eklendi." + (f"  (yeni kişi: {', '.join(new)})" if new else ""))
                 else:
-                    print("  ", kb.ask(parse_atom(text)))
+                    query = parse_atom(text)
+                    unknown = check_atom(kb, query)
+                    if unknown:
+                        print(f"   uyarı: {', '.join(unknown)} kayıtlı değil "
+                              "(büyük/küçük harf ve Türkçe karakter önemli)")
+                    print("  ", kb.ask(query))
             except ValueError as e:
                 print("  ", e)
 
