@@ -46,6 +46,7 @@ def test_rules(rules):
 
 
 def run_ga(seed, lam=None, mu=None):
+    """GA'yı bir seed ile eğitim ailesinde çalıştırır, bulduğu kuralları test ailesinde ölçer."""
     kwargs = {}
     if lam is not None:
         kwargs = {"lam": lam, "mu": mu}
@@ -90,7 +91,60 @@ def summarize(name, runs):
     return row
 
 
+def rule_counts(chromosomes):
+    """Her kuralın kaç çalıştırmada seçildiğini sayar."""
+    return [sum(c[i] for c in chromosomes) for i in range(N_RULES)]
+
+
+def report_local_optima(found):
+    """Uzman kümesini bulamayan çalıştırmalarda tek bit değişiminin fitness'a etkisini yazar."""
+    fit = make_fitness(TRAIN_FACTS, TRAIN_Q)
+    expert = [int(r in MANUAL_RULES) for r in RULE_LIBRARY]
+    for seed, c in enumerate(found):
+        if c == expert:
+            continue
+        # Komşu: tek biti ters çevrilmiş kromozom. Hiçbiri daha iyi değilse yerel optimumdayız.
+        flipped = [fit(c[:i] + [1 - c[i]] + c[i + 1:]) for i in range(N_RULES)]
+        print(f"\nSeed {seed} uzman kümesini bulamadı: fitness = {fit(c):.3f}, "
+              f"tek bit değişince en iyi = {max(flipped):.3f}, uzman kümesi = {fit(expert):.3f}")
+        for i, rule in enumerate(RULE_LIBRARY):
+            if c[i] != expert[i]:
+                action = "çıkarılırsa" if c[i] else "eklenirse"
+                print(f"  yalnızca {rule.name} {action}: {flipped[i]:.3f}")
+
+
+def plot_rule_frequency(plt, with_penalty, without_penalty):
+    """Kuralların seçilme sıklığını cezalı ve cezasız GA için çizer (rule_frequency.png)."""
+    needed = {r.name for r in MANUAL_RULES}
+    fig, ax = plt.subplots(figsize=(8, 6.25))
+    series = [(with_penalty, -0.2, "#2a78d6", "GA (λ = 0.005, μ = 0.2)"),
+              (without_penalty, 0.2, "#eb6834", "GA, cezasız (λ = μ = 0)")]
+    for counts, offset, color, label in series:
+        ax.barh([i + offset for i in range(N_RULES)], counts, height=0.36, color=color, label=label)
+        for i, n in enumerate(counts):
+            if with_penalty[i] != without_penalty[i]:    # sadece farklı olan kurallara sayı yaz
+                ax.text(n + 0.12, i + offset, str(n), va="center", fontsize=9)
+    names = [f"{r.name} {r.head[0]}" + (" (tuzak)" if not r.correct else
+                                        "" if r.name in needed else " (gereksiz)")
+             for r in RULE_LIBRARY]
+    ax.set_yticks(range(N_RULES), names)
+    for tick, rule in zip(ax.get_yticklabels(), RULE_LIBRARY):
+        tick.set_style("normal" if rule.correct else "italic")
+    ax.invert_yaxis()
+    ax.set_xlim(0, N_RUNS + 0.9)
+    ax.set_xlabel(f"Seçildiği çalıştırma sayısı ({N_RUNS} çalıştırma üzerinden)")
+    ax.set_title("Kuralların seçilme sıklığı: cezalı ve cezasız GA")
+    ax.grid(axis="x", alpha=0.3)
+    ax.set_axisbelow(True)
+    ax.spines[["top", "right"]].set_visible(False)
+    fig.legend(loc="lower center", ncols=2, frameon=False)
+    fig.tight_layout(rect=(0, 0.05, 1, 1))
+    fig.savefig("rule_frequency.png", dpi=150)
+    plt.close(fig)
+
+
 def main():
+    """Tüm yöntemleri çalıştırır; tabloyu, results.csv dosyasını ve grafikleri üretir."""
     print(f"Eğitim sorusu: {len(TRAIN_Q)}  |  Test sorusu: {len(TEST_Q)}  |  "
           f"Aday kural: {N_RULES}  |  Arama uzayı: 2^{N_RULES} = {2**N_RULES:,}\n")
 
@@ -106,14 +160,17 @@ def main():
         print(f"  GA seed {s}: test doğruluk = {res['test_acc']:.3f}, "
               f"kural = {res['n_rules']}, yanlış kural = {res['wrong_rules']}")
 
+    # Adil karşılaştırma: rastgele arama, aynı numaralı GA çalıştırması kadar KB dener
     rand_runs = [run_random(s, budgets[s]) for s in range(N_RUNS)]
-    noreg_runs = [run_ga(seed=s, lam=0.0, mu=0.0)[0] for s in range(N_RUNS)]
+    noreg = [run_ga(seed=s, lam=0.0, mu=0.0) for s in range(N_RUNS)]
+    noreg_runs = [r[0] for r in noreg]
+    noreg_found = [r[2] for r in noreg]
 
     rows.append(summarize("Rastgele secim", rand_runs))
     rows.append(summarize("GA (bizim yontem)", ga_runs))
     rows.append(summarize("GA cezasiz (ablasyon)", noreg_runs))
 
-    # --- Tablo ---
+    # Tablo
     print("\n" + "=" * 92)
     print(f"{'Yöntem':<24}{'Eğitim doğ.':>12}{'Test doğ. (±%95 GA)':>22}"
           f"{'Kural':>8}{'Yanlış':>8}{'Çelişki':>9}{'ASK ms':>9}")
@@ -134,13 +191,22 @@ def main():
     print("Sonuçlar results.csv dosyasına yazıldı.")
 
     # Hangi kurallar ne sıklıkla seçildi?
-    print("\nGA'nın 10 çalıştırmada her kuralı seçme sıklığı:")
-    for i, rule in enumerate(RULE_LIBRARY):
-        freq = sum(c[i] for c in found)
+    freq, noreg_freq = rule_counts(found), rule_counts(noreg_found)
+    print(f"\nHer kuralın {N_RUNS} çalıştırmada seçilme sıklığı (GA | cezasız GA):")
+    for rule, n, n_noreg in zip(RULE_LIBRARY, freq, noreg_freq):
         tag = "doğru" if rule.correct else "YANLIŞ"
-        print(f"  {rule.name:<4} {freq:>2}/10  [{tag:6}]  {rule}")
+        print(f"  {rule.name:<4} {n:>2} | {n_noreg:>2}  [{tag:6}]  {rule}")
 
-    # Yakınsama grafiği (matplotlib varsa)
+    # Elitizm sayesinde fitness düşmez; son değerin ilk görüldüğü nesil yakınsama neslidir
+    best_gen = [h.index(h[-1]) for h in ga_hist]
+    print(f"\nEn iyi değere ulaşılan nesil: en erken {min(best_gen)}, en geç {max(best_gen)}, "
+          f"ortalama {statistics.mean(best_gen):.1f}")
+    print(f"Test ailesinde toplam olgu (closure): "
+          f"elle yazılmış KB {len(build_kb(TEST_FACTS, MANUAL_RULES).closure())}, "
+          f"tüm kurallar açık {len(build_kb(TEST_FACTS, RULE_LIBRARY).closure())}")
+    report_local_optima(found)
+
+    # Grafikler (matplotlib varsa)
     try:
         import matplotlib
         matplotlib.use("Agg")
@@ -155,7 +221,8 @@ def main():
         plt.xlabel("Nesil"); plt.ylabel("Fitness"); plt.title("GA yakınsaması")
         plt.legend(); plt.grid(alpha=0.3); plt.tight_layout()
         plt.savefig("convergence.png", dpi=150)
-        print("Grafik convergence.png dosyasına kaydedildi.")
+        plot_rule_frequency(plt, freq, noreg_freq)
+        print("\nGrafikler convergence.png ve rule_frequency.png dosyalarına kaydedildi.")
     except ImportError:
         print("(matplotlib kurulu değil, grafik atlandı: pip install matplotlib)")
 
