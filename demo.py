@@ -5,7 +5,7 @@ demo.py - Sunumda gösterilecek canlı demo
 Çalıştır:
     python demo.py          -> GA çalışır, öğrenilen kurallar ve örnek TELL/ASK gösterilir
     python demo.py -i       -> sonunda klavyeden kendi sorgunuzu yazabilirsiniz
-                               (hoca "şunu sor bakalım" derse bunu kullanın)
+                               (örnek: Uncle(Arda, Efe))
 """
 
 import sys

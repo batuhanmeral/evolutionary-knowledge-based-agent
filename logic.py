@@ -49,8 +49,8 @@ class Rule:
     name    : Kuralın kısa adı (R1, R2, ...)
     correct : SADECE rapor için. Kuralın gerçekten doğru olup olmadığını
               biz insanlar biliyoruz; genetik algoritma bu bilgiyi GÖRMEZ.
-              GA hangi kuralın iyi olduğunu yalnızca soruların cevaplarına
-              bakarak keşfetmek zorunda.
+              GA yalnızca fitness puanını görür: soruların doğruluğu, kural
+              sayısı ve çelişki.
     """
 
     def __init__(self, name, head, body, correct=None, note=""):

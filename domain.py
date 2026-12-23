@@ -149,7 +149,7 @@ def make_queries(family, seed=0, neg_ratio=1.0):
     """
     Her hedef yüklem için:
       * Tüm DOĞRU sorgular (pozitif örnekler)
-      * Aynı sayıda YANLIŞ sorgu (negatif örnekler). Negatiflerin yarısı
+      * Aynı sayıda YANLIŞ sorgu (negatif örnekler). Negatiflerin yaklaşık yarısı
         "zor negatif": yanlış kuralların üreteceği ama aslında yanlış olan
         cevaplar (ör. Mother(Ahmet, Mehmet)). Böylece tuzak kurallar cezalandırılır.
     Dönüş: [(sorgu_atomu, beklenen_cevap), ...]
