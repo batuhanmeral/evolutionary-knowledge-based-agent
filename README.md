@@ -1,72 +1,71 @@
 # Evolutionary Knowledge-Based Agent (EKBA)
-EFC413 Yapay Zeka ve Uzman Sistemler · Proje 1
 
-## Bir cümlede proje
-Bilgi tabanlı bir ajanın kurallarını elle yazmıyoruz. 20 aday kural veriyoruz (bazıları doğru, bazıları tuzak). **Genetik algoritma**, ajana sorulan soruların cevaplarına bakarak hangi kuralların bilgi tabanına girmesi gerektiğini kendisi buluyor. Sonra ajanı **hiç görmediği bir aile** üzerinde test ediyoruz.
+## Overview
+We do not write the rules of a knowledge-based agent by hand. We provide 20 candidate rules, some correct and some traps. A **genetic algorithm** works out which rules belong in the knowledge base by looking at the agent's answers to a set of questions. We then test the agent on **a family it has never seen**.
 
-## Nasıl çalıştırılır
-Python 3.8+ yeterli. Ek kütüphane gerekmez; grafik için isteğe bağlı olarak `pip install matplotlib` kurulabilir.
+## How to run
+Python 3.8+ is enough. No extra libraries are required; for the plots you can optionally run `pip install matplotlib`.
 
 ```
-python demo.py        # sunumdaki canlı demo (yaklaşık 3 sn)
-python demo.py -i     # demo + sonunda klavyeden soru sorma
-python experiments.py # 10 tekrarlı karşılaştırmalı deney (yaklaşık 1,5 dk) -> results.csv, convergence.png, rule_frequency.png
+python demo.py        # live demo from the presentation (about 3 s)
+python demo.py -i     # demo, then ask your own questions from the keyboard
+python experiments.py # comparative experiment with 10 runs (about 1.5 min) -> results.csv, convergence.png, rule_frequency.png
 ```
 
-İnteraktif modda örnek girdiler:
+Example inputs in interactive mode:
 `Uncle(Arda, Efe)` · `Ancestor(?a, Kaan)` · `tell Parent(Su, Lale)`
 
-## Dosyalar
-| Dosya | Ne yapıyor | AIMA |
+## Files
+| File | What it does | AIMA |
 |---|---|---|
-| `logic.py` | KB, **TELL/ASK**, eşleştirme, **ileri zincirleme** | Böl. 7–9 |
-| `domain.py` | İki aile ağacı, 20 aday kural, etiketli soru üretimi, çelişki kontrolü | – |
-| `ga.py` | Genetik algoritma: turnuva seçimi, uniform çaprazlama, bit-flip mutasyon, elitizm | Böl. 4 |
-| `agent.py` | Kromozom → KB → ASK → **fitness** | – |
-| `experiments.py` | Baz çizgiler, 10 tekrar, ortalama ± %95 GA, ablasyon, grafik | – |
-| `demo.py` | Sunum demosu | – |
+| `logic.py` | KB, **TELL/ASK**, matching, **forward chaining** | Ch. 7-9 |
+| `domain.py` | Two family trees, 20 candidate rules, labeled question generation, contradiction check | |
+| `ga.py` | Genetic algorithm: tournament selection, uniform crossover, bit-flip mutation, elitism | Ch. 4 |
+| `agent.py` | Chromosome → KB → ASK → **fitness** | |
+| `experiments.py` | Baselines, 10 runs, mean ± 95% CI, ablation, plots | |
+| `demo.py` | Presentation demo | |
 
-## Sistem nasıl çalışıyor
+## How the system works
 ```
-Eğitim ailesi olguları + etiketli sorular
+Training family facts + labeled questions
         │
         ▼
-  GA: kromozom [1,0,1,1,0,...]  (20 bit = 20 aday kural)
-        │  bit=1 olan kurallar
+  GA: chromosome [1,0,1,1,0,...]  (20 bits = 20 candidate rules)
+        │  rules whose bit is 1
         ▼
-  KB = olgular (TELL) + seçilen kurallar
-        │  ileri zincirleme ile tüm sonuçlar çıkarılır
+  KB = facts (TELL) + selected rules
+        │  forward chaining derives all conclusions
         ▼
-  ASK(eğitim soruları) → doğruluk
+  ASK(training questions) → accuracy
         │
         ▼
-  Fitness = doğruluk − λ·(kural sayısı) − μ·min(1, çelişki/20)      λ=0.005, μ=0.2
+  Fitness = accuracy − λ·(number of rules) − μ·min(1, contradictions/20)      λ=0.005, μ=0.2
         │
-        └──► seçilim → çaprazlama → mutasyon → yeni nesil (40 nesil, 30 birey)
+        └──► selection → crossover → mutation → new generation (40 generations, 30 individuals)
 ```
 
-**Kromozom:** 20 bitlik 0/1 dizisi. i. bit 1 ise i. kural KB'ye girer. Arama uzayı 2²⁰ ≈ 1 milyon kombinasyon. GA bunlardan ortalama yalnızca **562 tanesine** bakarak çözümü buluyor.
+**Chromosome:** A string of 20 bits. If bit i is 1, rule i goes into the KB. The search space has 2²⁰ ≈ 1 million combinations. The GA finds the solution after looking at only **562** of them on average.
 
-**Fitness'taki üç terimin anlamı:**
-- *Doğruluk:* Soruların yüzde kaçı doğru cevaplanıyor.
-- *λ · kural sayısı:* Gereksiz kuralları atmak için küçük bir ceza (Occam'ın usturası). Bu ceza sayesinde örneğin R10 (Grandparent ⇒ Ancestor) seçilmiyor, çünkü doğru ama R7 ve R8 zaten aynı işi yapıyor.
-- *μ · çelişki:* Saçma sonuçlar için ceza. Örnekler: `Sibling(x,x)` (kimse kendinin kardeşi olamaz) ya da erkek birinin `Mother` olması.
+**The three terms in the fitness function:**
+- *Accuracy:* The percentage of questions answered correctly.
+- *λ · number of rules:* A small penalty that removes unnecessary rules (Occam's razor). For example, it keeps R10 (Grandparent ⇒ Ancestor) from being selected: the rule is correct, but R7 and R8 already do the same job.
+- *μ · contradictions:* A penalty for absurd conclusions. Examples: `Sibling(x,x)` (nobody can be their own sibling) or a male person being a `Mother`.
 
-**Kapalı dünya varsayımı (CWA):** KB'den çıkarılamayan her şey False kabul ediliyor. Aile verisi tam olduğu için bu varsayım makul. Açık dünyada bu durumun cevabı "bilinmiyor" olurdu.
+**Closed-world assumption (CWA):** Anything that cannot be derived from the KB is treated as False. This is reasonable because the family data is complete. In an open world, the answer would be "unknown".
 
-## Sonuçlar (10 bağımsız çalıştırma; test = hiç görülmemiş aile)
-| Yöntem | Eğitim doğ. | Test doğ. | Kural | Yanlış kural | Çelişki |
+## Results (10 independent runs; test = a family never seen before)
+| Method | Train acc. | Test acc. | Rules | Wrong rules | Contradictions |
 |---|---|---|---|---|---|
-| Boş KB (kural yok) | 0.500 | 0.500 | 0 | 0 | 0 |
-| Tüm kurallar açık | 0.703 | 0.750 | 20 | 9 | 63 |
-| Elle yazılmış KB (uzman) | 1.000 | 1.000 | 9 | 0 | 0 |
-| Rastgele seçim (aynı bütçe) | 0.868 | 0.862 ± 0.029 | 8.8 | 1.8 | 1.2 |
-| **GA (bizim yöntem)** | **0.999** | **0.999 ± 0.003** | **9.0** | **0.1** | **0.0** |
-| GA cezasız (ablasyon, λ=μ=0) | 1.000 | 1.000 | 10.5 | 0.7 | 2.8 |
+| Empty KB (no rules) | 0.500 | 0.500 | 0 | 0 | 0 |
+| All rules on | 0.703 | 0.750 | 20 | 9 | 63 |
+| Handwritten KB (expert) | 1.000 | 1.000 | 9 | 0 | 0 |
+| Random search (same budget) | 0.868 | 0.862 ± 0.029 | 8.8 | 1.8 | 1.2 |
+| **GA (our method)** | **0.999** | **0.999 ± 0.003** | **9.0** | **0.1** | **0.0** |
+| GA without penalties (ablation, λ=μ=0) | 1.000 | 1.000 | 10.5 | 0.7 | 2.8 |
 
-**Yorum:**
-1. GA, uzmanın elle yazdığı KB ile **aynı 9 kuralı** kendi başına buluyor: 10 çalıştırmanın 9'unda birebir aynı küme çıkıyor.
-2. Aynı sayıda deneme yapan rastgele aramadan çok daha iyi. Demek ki işi şans değil, evrim yapıyor.
-3. "Hepsini açalım" yaklaşımı tuzak kurallar yüzünden çöküyor ve 63 çelişki üretiyor.
-4. **Ablasyon:** Ceza terimi kaldırılınca doğruluk değişmiyor. Ama KB şişiyor (10.5 kural) ve çelişki üreten tuzak kurallar içeri sızıyor. Yani λ ve μ cezaları kuralların **temiz ve yorumlanabilir** kalmasını sağlıyor.
-5. Bir çalıştırmada (seed 4) GA, R19 (doğru kuzen kuralı) yerine R20'yi (tuzak) seçti. Sebebi **yerel optimum**: R20'yi kapatıp R19'u açmak için iki bitin aynı anda değişmesi gerekiyor. Tek bit değişince fitness önce düşüyor, o yüzden GA bu geçişi yapamadı.
+**Discussion:**
+1. The GA finds **the same 9 rules** as the expert's handwritten KB on its own: 9 of the 10 runs produce exactly the same set.
+2. It does much better than random search with the same number of trials, so the result comes from evolution, not luck.
+3. Turning on every rule fails because of the trap rules and produces 63 contradictions.
+4. **Ablation:** Removing the penalty terms does not reduce accuracy, but the KB grows (10.5 rules) and trap rules that cause contradictions slip in. The λ and μ penalties keep the rules **clean and interpretable**.
+5. In one run (seed 4), the GA chose R20 (a trap) instead of R19 (the correct cousin rule). The cause is a **local optimum**: turning R20 off and R19 on requires two bits to change at once. Changing a single bit lowers fitness first, so the GA could not make the move.
