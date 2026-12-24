@@ -37,7 +37,7 @@ TEST_Q = make_queries(TEST_FAMILY, seed=2)
 
 
 def test_rules(rules):
-    """Bir kural kümesini TEST ailesinde değerlendir."""
+    """Bir kural kümesini eğitim ve test ailelerinde değerlendir."""
     acc_tr, _, _ = evaluate_kb(build_kb(TRAIN_FACTS, rules), TRAIN_Q)
     acc_te, bad, ms = evaluate_kb(build_kb(TEST_FACTS, rules), TEST_Q)
     n_wrong = sum(1 for r in rules if not r.correct)
