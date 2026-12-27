@@ -1,71 +1,66 @@
-# Evolutionary Knowledge-Based Agent (EKBA)
+# Evolutionary Knowledge-Based Agent
 
-## Overview
-We do not write the rules of a knowledge-based agent by hand. We provide 20 candidate rules, some correct and some traps. A **genetic algorithm** works out which rules belong in the knowledge base by looking at the agent's answers to a set of questions. We then test the agent on **a family it has never seen**.
+Instead of following handwritten rules, this agent learns the rules of family relations by itself. It gets 20 candidate rules, some correct and some traps, and a genetic algorithm finds the ones that belong in its knowledge base. The agent is then tested on a family it has never seen.
 
-## How to run
-Python 3.8+ is enough. No extra libraries are required; for the plots you can optionally run `pip install matplotlib`.
+![Best fitness over 40 generations, average and range of 10 runs](convergence.png)
 
-```
-python demo.py        # live demo from the presentation (about 3 s)
-python demo.py -i     # demo, then ask your own questions from the keyboard
-python experiments.py # comparative experiment with 10 runs (about 1.5 min) -> results.csv, convergence.png, rule_frequency.png
-```
+## Features
 
-Example inputs in interactive mode:
-`Uncle(Arda, Efe)` · `Ancestor(?a, Kaan)` · `tell Parent(Su, Lale)`
+- Learns 9 correct rules, such as grandparent, aunt and cousin, from 158 example questions.
+- Answers new questions by logical inference, so it also works for people it was not trained on.
+- Accepts new facts while it runs and uses them in its answers.
+- Compares the genetic algorithm with random search, handwritten rules and a version without penalties.
 
-## Files
-| File | What it does | AIMA |
-|---|---|---|
-| `logic.py` | KB, **TELL/ASK**, matching, **forward chaining** | Ch. 7-9 |
-| `domain.py` | Two family trees, 20 candidate rules, labeled question generation, contradiction check | |
-| `ga.py` | Genetic algorithm: tournament selection, uniform crossover, bit-flip mutation, elitism | Ch. 4 |
-| `agent.py` | Chromosome → KB → ASK → **fitness** | |
-| `experiments.py` | Baselines, 10 runs, mean ± 95% CI, ablation, plots | |
-| `demo.py` | Presentation demo | |
+The program's output and the plots are in Turkish.
 
-## How the system works
-```
-Training family facts + labeled questions
-        │
-        ▼
-  GA: chromosome [1,0,1,1,0,...]  (20 bits = 20 candidate rules)
-        │  rules whose bit is 1
-        ▼
-  KB = facts (TELL) + selected rules
-        │  forward chaining derives all conclusions
-        ▼
-  ASK(training questions) → accuracy
-        │
-        ▼
-  Fitness = accuracy − λ·(number of rules) − μ·min(1, contradictions/20)      λ=0.005, μ=0.2
-        │
-        └──► selection → crossover → mutation → new generation (40 generations, 30 individuals)
+## Tech stack
+
+| Category  | Technology                                              |
+| --------- | ------------------------------------------------------- |
+| Language  | [Python](https://www.python.org), standard library only |
+| Reasoning | First-order rules with forward chaining                 |
+| Learning  | Genetic algorithm                                       |
+| Plots     | [Matplotlib](https://matplotlib.org) (optional)         |
+
+## Getting started
+
+Requires Python 3.8 or newer.
+
+```sh
+git clone https://github.com/batuhanmeral/evolutionary-knowledge-based-agent.git
+cd evolutionary-knowledge-based-agent
+python demo.py         # demo, a few seconds
+python demo.py -i      # demo, then ask your own questions
+python experiments.py  # compare the methods in 10 runs, about 1.5 minutes
 ```
 
-**Chromosome:** A string of 20 bits. If bit i is 1, rule i goes into the KB. The search space has 2²⁰ ≈ 1 million combinations. The GA finds the solution after looking at only **562** of them on average.
+In interactive mode you can ask and add facts:
 
-**The three terms in the fitness function:**
-- *Accuracy:* The percentage of questions answered correctly.
-- *λ · number of rules:* A small penalty that removes unnecessary rules (Occam's razor). For example, it keeps R10 (Grandparent ⇒ Ancestor) from being selected: the rule is correct, but R7 and R8 already do the same job.
-- *μ · contradictions:* A penalty for absurd conclusions. Examples: `Sibling(x,x)` (nobody can be their own sibling) or a male person being a `Mother`.
+```text
+Uncle(Arda, Efe)       is Arda the uncle of Efe?
+Ancestor(?a, Kaan)     who are the ancestors of Kaan?
+tell Parent(Su, Lale)  add a fact
+```
 
-**Closed-world assumption (CWA):** Anything that cannot be derived from the KB is treated as False. This is reasonable because the family data is complete. In an open world, the answer would be "unknown".
+`experiments.py` writes `results.csv`, and the two plots if Matplotlib is installed (`pip install matplotlib`).
 
-## Results (10 independent runs; test = a family never seen before)
-| Method | Train acc. | Test acc. | Rules | Wrong rules | Contradictions |
-|---|---|---|---|---|---|
-| Empty KB (no rules) | 0.500 | 0.500 | 0 | 0 | 0 |
-| All rules on | 0.703 | 0.750 | 20 | 9 | 63 |
-| Handwritten KB (expert) | 1.000 | 1.000 | 9 | 0 | 0 |
-| Random search (same budget) | 0.868 | 0.862 ± 0.029 | 8.8 | 1.8 | 1.2 |
-| **GA (our method)** | **0.999** | **0.999 ± 0.003** | **9.0** | **0.1** | **0.0** |
-| GA without penalties (ablation, λ=μ=0) | 1.000 | 1.000 | 10.5 | 0.7 | 2.8 |
+## How it works
 
-**Discussion:**
-1. The GA finds **the same 9 rules** as the expert's handwritten KB on its own: 9 of the 10 runs produce exactly the same set.
-2. It does much better than random search with the same number of trials, so the result comes from evolution, not luck.
-3. Turning on every rule fails because of the trap rules and produces 63 contradictions.
-4. **Ablation:** Removing the penalty terms does not reduce accuracy, but the KB grows (10.5 rules) and trap rules that cause contradictions slip in. The λ and μ penalties keep the rules **clean and interpretable**.
-5. In one run (seed 4), the GA chose R20 (a trap) instead of R19 (the correct cousin rule). The cause is a **local optimum**: turning R20 off and R19 on requires two bits to change at once. Changing a single bit lowers fitness first, so the GA could not make the move.
+Each candidate solution is a list of 20 bits, one per rule. The algorithm keeps the solutions that answer the most training questions correctly, and takes points off for unnecessary rules and for contradictions such as a person being their own sibling. It finds a solution after trying about 562 of the roughly one million possible combinations.
+
+## Results
+
+Averages of 10 runs. The test family does not appear in the training questions.
+
+| Method                              | Test accuracy | Rules | Wrong rules | Contradictions |
+| ----------------------------------- | ------------- | ----- | ----------- | -------------- |
+| No rules                            | 0.500         | 0     | 0           | 0              |
+| All 20 rules                        | 0.750         | 20    | 9           | 63             |
+| Random search                       | 0.862         | 8.8   | 1.8         | 1.2            |
+| Handwritten rules                   | 1.000         | 9     | 0           | 0              |
+| Genetic algorithm                   | 0.999         | 9.0   | 0.1         | 0.0            |
+| Genetic algorithm without penalties | 1.000         | 10.5  | 0.7         | 2.8            |
+
+Nine of the 10 runs find exactly the 9 handwritten rules. In the other run, one trap rule replaces the correct cousin rule. Without the penalties the accuracy stays the same, but unnecessary and wrong rules slip in.
+
+![How often each rule was chosen, with and without penalties](rule_frequency.png)
